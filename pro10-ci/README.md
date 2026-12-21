@@ -9,7 +9,7 @@ CI-сервер на каждый коммит. Файл-пайплайн леж
 
 ## Задание
 
-Откройте `publish.yml`. Это workflow: при push в ветку main он собирает
+Откройте [`publish.yml`](../.github/workflows/publish.yml). Это workflow: при push в ветку main он собирает
 архив и публикует его в Artifactory. ВПИШИТЕ три пропуска
 (вы всё это уже делали руками):
 
