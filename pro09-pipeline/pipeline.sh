@@ -1,24 +1,21 @@
 #!/usr/bin/env bash
-# pipeline.sh — мини-CI/CD: публикация → деплой → проверка
-# Использование: ./pipeline.sh <версия>
+# Публикует версию, запускает деплой и проверяет результат.
 set -euo pipefail
 
-VERSION="${1:?Использование: ./pipeline.sh <версия>}"
+version="${1:?Использование: ./pipeline.sh <версия>}"
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 
-echo "=== Этап 1: публикация $VERSION ==="
-# 1. ВПИШИТЕ вызов скрипта публикации из pro02 с передачей версии:
-____
+printf '=== Этап 1: публикация %s ===\n' "$version"
+"$script_dir/../pro02-publish/publish.sh" "$@"
 
-echo "=== Этап 2: деплой ==="
-# 2. ВПИШИТЕ вызов скрипта деплоя из pro03:
-____
+printf '%s\n' '=== Этап 2: деплой ==='
+"$script_dir/../pro03-deploy/deploy.sh"
 
-echo "=== Этап 3: проверка ==="
-ACTUAL=$(cat ../pro03-deploy/deploy/VERSION)
-# 3. ВПИШИТЕ условие: развёрнутая версия должна равняться запрошенной:
-if ____; then
-  echo "OK: в продуктиве версия $ACTUAL"
-else
-  echo "ПРОВАЛ: просили $VERSION, а развернулась $ACTUAL" >&2
+printf '%s\n' '=== Этап 3: проверка ==='
+actual=$(cat "$script_dir/../pro03-deploy/deploy/VERSION")
+if [[ "$actual" != "$version" ]]; then
+  printf 'ПРОВАЛ: просили %s, а развернулась %s\n' "$version" "$actual" >&2
   exit 1
 fi
+
+printf 'OK: в продуктиве версия %s\n' "$actual"
