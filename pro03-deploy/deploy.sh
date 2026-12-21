@@ -1,26 +1,59 @@
 #!/usr/bin/env bash
-# deploy.sh — находит последнюю версию myapp и распаковывает в deploy/
+# Скачивает последнюю версию и заменяет deploy/ после проверки архива.
 set -euo pipefail
 
-PASSWORD="____"   # ВПИШИТЕ пароль
-REPO="myapp-local"
-ART_URL="http://localhost:8081/artifactory"
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+source "$script_dir/../pro05-secrets/artifactory.sh"
 
-versions=$(curl -fsS -u "admin:$PASSWORD" "$ART_URL/api/storage/$REPO/myapp/" \
-  | grep -o '"uri" : "/[^"]*"' \
-  | sed 's#"uri" : "/##; s#"##' \
-  | sort -V)
+target="$script_dir/deploy"
+lock="$script_dir/.deploy.lock"
+work=$(mktemp -d "$script_dir/.deploy.XXXXXX")
+lock_acquired=false
 
-# 1. ВПИШИТЕ: как взять последнюю строку списка:
-latest=$(echo "$versions" | ____)
-echo "Последняя версия: $latest"
+cleanup() {
+  if [[ -d "$work/previous" && ! -e "$target" && ! -L "$target" ]]; then
+    if ! mv -- "$work/previous" "$target"; then
+      printf 'Предыдущая версия сохранена в %s/previous\n' "$work" >&2
+      rmdir -- "$lock"
+      return 1
+    fi
+  fi
+  rm -rf -- "$work"
+  if $lock_acquired; then
+    rmdir -- "$lock"
+  fi
+}
+trap cleanup EXIT
 
-file="myapp-$latest.tar.gz"
-curl -fsS -u "admin:$PASSWORD" -o "/tmp/$file" \
-  "$ART_URL/$REPO/myapp/$latest/$file"
+if ! mkdir -- "$lock"; then
+  printf '%s\n' 'Не удалось получить блокировку деплоя.' >&2
+  exit 1
+fi
+lock_acquired=true
 
-rm -rf deploy && mkdir deploy
-# 2. ВПИШИТЕ команду распаковки /tmp/$file в каталог deploy:
-____
+versions=$(myapp_versions)
+if [[ -z "$versions" ]]; then
+  printf '%s\n' 'В репозитории нет версий приложения.' >&2
+  exit 1
+fi
+latest=$(printf '%s\n' "$versions" | tail -n 1)
+printf 'Последняя версия: %s\n' "$latest"
 
-echo "Развёрнута версия: $(cat deploy/VERSION)"
+artifact="myapp-$latest.tar.gz"
+art_curl --fail --output "$work/$artifact" "$ART_URL/$ART_REPO/$ART_APP_PATH/$latest/$artifact"
+mkdir -- "$work/release"
+tar -xzf "$work/$artifact" -C "$work/release"
+if [[ ! -f "$work/release/VERSION" || "$(cat "$work/release/VERSION")" != "$latest" ]]; then
+  printf '%s\n' 'Файл VERSION в архиве должен совпадать с версией в Artifactory.' >&2
+  exit 1
+fi
+
+if [[ -L "$target" || ( -e "$target" && ! -d "$target" ) ]]; then
+  printf '%s\n' 'Путь deploy должен быть каталогом.' >&2
+  exit 1
+fi
+if [[ -d "$target" ]]; then
+  mv -- "$target" "$work/previous"
+fi
+mv -- "$work/release" "$target"
+printf 'Развёрнута версия: %s\n' "$(cat "$target/VERSION")"

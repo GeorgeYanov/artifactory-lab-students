@@ -7,36 +7,34 @@
 
 ## Способ 1. Переменная окружения
 
-Поменяйте в своём `publish.sh` строку с паролем на:
+`publish.sh` подключает общую настройку из `artifactory.sh`.
 
 ```bash
-PASSWORD="${ART_PASSWORD:?Задайте переменную ART_PASSWORD}"
+: "${ART_PASSWORD:?Задайте переменную ART_PASSWORD}"
 ```
 
 Теперь скрипт не запустится без переменной. Запуск:
 
 ```bash
-export ART_PASSWORD='ВАШ_ПАРОЛЬ'
-./publish.sh 1.2.0
+read -rsp 'Пароль Artifactory: ' ART_PASSWORD; printf '\n'
+export ART_PASSWORD
+../pro02-publish/publish.sh 1.2.0
+unset ART_PASSWORD
 ```
 
 Пароль живёт в сессии терминала, а не в файле.
 
 ## Способ 2. Файл ~/.netrc
 
-curl умеет сам брать логин/пароль из файла `~/.netrc`:
+В `~/.netrc` хранится запись для `localhost`.
 
-```bash
-cat > ~/.netrc <<EOF
+```text
 machine localhost
 login admin
 password ВАШ_ПАРОЛЬ
-EOF
-chmod 600 ~/.netrc
 ```
 
-`chmod 600` обязателен: curl откажется читать файл, если он доступен
-другим пользователям.
+`chmod 600 ~/.netrc` ограничивает доступ к файлу на системах с POSIX-правами. `curl` сам эти права не проверяет. Если нужен отдельный файл, передайте его через `--netrc-file`. [Документация curl](https://curl.se/docs/manpage.html#-n)
 
 Теперь вместо `-u admin:пароль` можно писать просто `-n`:
 
