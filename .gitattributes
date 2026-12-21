@@ -1,0 +1,7 @@
+task13-pipe/info.sh text eol=lf
+task14-checksum/checked-upload.sh text eol=lf
+pro01-cleanup/cleanup.sh text eol=lf
+pro02-publish/publish.sh text eol=lf
+pro03-deploy/deploy.sh text eol=lf
+pro05-secrets/artifactory.sh text eol=lf
+pro09-pipeline/pipeline.sh text eol=lf
